@@ -1,0 +1,50 @@
+{
+  "manifest_version": 3,
+  "name": "PB Mouse Gestures",
+  "version": "1.0.0",
+  "description": "일반 HTTP(S) 웹페이지에서 우클릭 드래그로 페이지 탐색, 문서 스크롤, 탭 관리를 실행합니다. 설정만 로컬 프로필에 저장합니다.",
+  "permissions": [
+    "storage"
+  ],
+  "action": {
+    "default_title": "PB Mouse Gestures 설정 열기",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "background": {
+    "service_worker": "service-worker.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "http://*/*",
+        "https://*/*"
+      ],
+      "exclude_matches": [
+        "https://chromewebstore.google.com/*",
+        "https://chrome.google.com/webstore/*"
+      ],
+      "js": [
+        "shared/gesture.js",
+        "shared/settings.js",
+        "content.js"
+      ],
+      "all_frames": false,
+      "run_at": "document_start"
+    }
+  ],
+  "options_ui": {
+    "page": "options/options.html",
+    "open_in_tab": true
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  }
+}

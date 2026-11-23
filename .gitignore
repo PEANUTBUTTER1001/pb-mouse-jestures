@@ -1,0 +1,7 @@
+# Historical UI exploration prototypes (not part of Chrome extension runtime)
+outputs/
+
+# OS metadata files
+Thumbs.db
+Desktop.ini
+.DS_Store

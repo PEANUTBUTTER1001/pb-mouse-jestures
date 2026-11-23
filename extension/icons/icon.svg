@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-label="PB Mouse Gestures">
+  <defs>
+    <linearGradient id="bgGrad" x1="12%" y1="8%" x2="88%" y2="92%">
+      <stop offset="0%" stop-color="#0b76f5" />
+      <stop offset="55%" stop-color="#1660d6" />
+      <stop offset="100%" stop-color="#0e3fa3" />
+    </linearGradient>
+    <linearGradient id="tailGrad" x1="25%" y1="76%" x2="72%" y2="28%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.35" />
+      <stop offset="55%" stop-color="#ffffff" stop-opacity="0.88" />
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="1" />
+    </linearGradient>
+    <filter id="softShadow" x="-15%" y="-15%" width="130%" height="130%">
+      <feDropShadow dx="0" dy="2" stdDeviation="2.5" flood-color="#07245e" flood-opacity="0.32" />
+    </filter>
+  </defs>
+
+  <rect x="4" y="4" width="120" height="120" rx="28" fill="url(#bgGrad)" />
+
+  <g filter="url(#softShadow)">
+    <path
+      d="M 36 92 Q 62 75 84 44"
+      fill="none"
+      stroke="url(#tailGrad)"
+      stroke-width="11.5"
+      stroke-linecap="round"
+    />
+    <polygon points="98,27 68,37 89,58" fill="#ffffff" />
+    <circle cx="34" cy="93" r="10.5" fill="#ffffff" />
+  </g>
+</svg>

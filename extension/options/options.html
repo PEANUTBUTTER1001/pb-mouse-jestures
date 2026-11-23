@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="ko" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PB Mouse Gestures 설정</title>
+  <link rel="icon" type="image/svg+xml" href="../icons/icon.svg" />
+  <link rel="stylesheet" href="options.css" />
+</head>
+<body>
+  <div class="options-page">
+    <div class="options-wrap" id="optionsRoot">
+      <header class="options-topbar">
+        <div class="options-brand">
+          <img class="brand-mark-img" src="../icons/icon.svg" alt="" width="40" height="40" aria-hidden="true" />
+          <div>
+            <h1>PB Mouse Gestures 설정</h1>
+            <p>동작별 제스처를 복수로 등록하고 인식·화면 표시·예외 사이트·백업 파일을 관리합니다.</p>
+          </div>
+        </div>
+
+        <div class="options-topbar-right">
+          <div class="sync-badge" id="globalSyncBadge" role="status" aria-live="polite">
+            <span id="globalSyncText">설정을 불러오는 중…</span>
+          </div>
+          <div class="segment-group" role="group" aria-label="화면 테마 선택">
+            <button type="button" class="segment-btn active" id="themeLightBtn" data-theme-choice="light" aria-pressed="true">라이트</button>
+            <button type="button" class="segment-btn" id="themeDarkBtn" data-theme-choice="dark" aria-pressed="false">다크</button>
+          </div>
+        </div>
+      </header>
+
+      <!-- Initial Loading Skeleton -->
+      <section class="surface-panel" id="loadingSkeleton" aria-busy="true" aria-label="설정을 불러오는 중">
+        <div class="panel-header">
+          <div class="skel-stack">
+            <div class="skel-bar" style="width: 11rem;"></div>
+            <div class="skel-bar" style="width: 22rem; height: 0.72rem;"></div>
+          </div>
+        </div>
+        <div class="studio-grid">
+          <div class="action-pane skel-pane">
+            <div class="skel-bar" style="width: 82%;"></div>
+            <div class="skel-bar" style="width: 75%;"></div>
+            <div class="skel-bar" style="width: 88%;"></div>
+            <div class="skel-bar" style="width: 70%;"></div>
+          </div>
+          <div class="recorder-pane">
+            <div class="skel-bar" style="width: 40%;"></div>
+            <div class="skel-bar" style="height: 14rem; border-radius: 10px;"></div>
+            <div class="skel-bar" style="width: 100%; height: 2rem;"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Main Options Content (Mounted after storage load) -->
+      <main id="optionsMain" class="options-main" hidden>
+        <!-- 1st Tier: 13 Actions 1:N Gesture Mapping Studio -->
+        <section class="surface-panel" aria-labelledby="studioHeading">
+          <div class="panel-header">
+            <div>
+              <h2 id="studioHeading">제스처 매핑</h2>
+              <p>동작을 선택한 뒤 오른쪽 영역에 선을 그려 추가하세요. 한 동작에 여러 제스처를 함께 등록할 수 있습니다.</p>
+            </div>
+            <button type="button" class="btn btn-danger-text" id="restoreBindingsBtn">기본값 복원</button>
+          </div>
+
+          <div class="studio-grid">
+            <div class="action-pane">
+              <div class="action-filter-bar">
+                <div class="segment-group" id="categoryFilterGroup" role="group" aria-label="동작 분류 필터"></div>
+              </div>
+              <div id="actionList" role="listbox" aria-label="동작 목록"></div>
+            </div>
+
+            <div class="recorder-pane">
+              <div class="recorder-head">
+                <div class="recorder-title" id="recorderTargetTitle">방문 기록 뒤로</div>
+                <span class="section-meta-count tabular" id="recorderCountMeta">등록된 제스처 1개</span>
+              </div>
+
+              <div class="assigned-gestures-bar" id="assignedGesturesBar" aria-label="현재 동작에 등록된 제스처 목록"></div>
+
+              <div class="draw-pad" id="drawPad" aria-label="새 제스처 그리기 영역">
+                <canvas id="drawPadCanvas"></canvas>
+                <div class="draw-pad-guide" id="drawPadGuide">
+                  <strong>이 영역에서 드래그해 추가할 제스처를 그리세요</strong>
+                  <span>우클릭 또는 좌클릭 드래그 · 최대 4개 방향까지 인식</span>
+                </div>
+              </div>
+
+              <div class="recognition-strip">
+                <span class="recognition-label">인식된 방향</span>
+                <div class="arrow-steps" id="previewArrows" aria-live="polite">
+                  <span class="step-slot-muted">선을 그리면 인식 방향이 표시됩니다</span>
+                </div>
+              </div>
+
+              <div id="draftFeedbackBox" role="status" aria-live="polite"></div>
+
+              <div class="recorder-footer">
+                <button type="button" class="btn" id="cancelDraftBtn" disabled>취소</button>
+                <button type="button" class="btn btn-primary" id="saveDraftBtn" disabled>제스처 추가</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 2nd Tier: Recognition & Display (with Live Preview) + Backup & Host Exclusions -->
+        <div class="secondary-grid">
+          <div class="stack-col">
+            <!-- Recognition & Display Settings -->
+            <section class="surface-panel" aria-labelledby="displayHeading">
+              <div class="panel-header">
+                <div>
+                  <h2 id="displayHeading">인식 및 화면 표시</h2>
+                  <p>드래그 궤적 스타일, 방향 안내, 인식 민감도와 자동 취소 시간을 조절합니다.</p>
+                </div>
+                <button type="button" class="btn btn-quiet" id="resetDisplayRecBtn">표시·인식 기본값</button>
+              </div>
+
+              <div class="flat-section-body">
+                <!-- Live Visual Preview Canvas -->
+                <div class="live-preview-stage" aria-label="드래그 궤적 및 임계값 실시간 미리보기">
+                  <canvas id="livePreviewCanvas"></canvas>
+                  <div class="live-preview-hud" id="livePreviewHud">
+                    <span class="live-hud-arrows">↓→</span>
+                    <span class="live-hud-sep"></span>
+                    <span class="live-hud-label">현재 탭 닫기</span>
+                  </div>
+                  <span class="live-preview-caption tabular" id="livePreviewCaption">임계값 반경 24px · 선 3px</span>
+                </div>
+
+                <!-- Show Trail -->
+                <div class="setting-row">
+                  <div class="setting-row-copy">
+                    <div class="setting-row-title">마우스 궤적 선</div>
+                    <div class="setting-row-desc">드래그하는 동안 이동 경로 선을 화면에 표시합니다.</div>
+                  </div>
+                  <div class="segment-group" role="group" aria-label="마우스 궤적 선 표시">
+                    <button type="button" class="segment-btn" data-display-bool="showTrail" data-val="true">보이기</button>
+                    <button type="button" class="segment-btn" data-display-bool="showTrail" data-val="false">숨기기</button>
+                  </div>
+                </div>
+
+                <!-- Show HUD -->
+                <div class="setting-row">
+                  <div class="setting-row-copy">
+                    <div class="setting-row-title">방향·동작 이름 안내</div>
+                    <div class="setting-row-desc">인식된 방향 화살표와 실행될 동작 이름을 표시합니다.</div>
+                  </div>
+                  <div class="segment-group" role="group" aria-label="방향 및 동작 이름 안내 표시">
+                    <button type="button" class="segment-btn" data-display-bool="showHud" data-val="true">보이기</button>
+                    <button type="button" class="segment-btn" data-display-bool="showHud" data-val="false">숨기기</button>
+                  </div>
+                </div>
+
+                <!-- Trail Color -->
+                <div class="setting-row" id="trailColorRow">
+                  <div class="setting-row-copy">
+                    <div class="setting-row-title">궤적 색상</div>
+                    <div class="setting-row-desc">배경과 잘 구분되는 선 색상을 선택합니다.</div>
+                  </div>
+                  <div class="color-control-group" id="colorSwatchGroup" role="group" aria-label="궤적 색상 선택"></div>
+                </div>
+
+                <!-- Trail Width -->
+                <div class="setting-row" id="trailWidthRow">
+                  <div class="setting-row-copy">
+                    <label for="trailWidthRange" class="setting-row-title">궤적 두께</label>
+                    <div class="setting-row-desc">2~8px 범위에서 선 굵기를 조절합니다.</div>
+                  </div>
+                  <div class="range-control">
+                    <input type="range" id="trailWidthRange" min="2" max="8" step="1" value="3" aria-label="궤적 두께" />
+                    <span class="range-value tabular" id="trailWidthValue">3px</span>
+                  </div>
+                </div>
+
+                <!-- Threshold Px -->
+                <div class="setting-row">
+                  <div class="setting-row-copy">
+                    <label for="thresholdRange" class="setting-row-title">인식 임계값</label>
+                    <div class="setting-row-desc">이 거리 이상 드래그해야 방향이 인식됩니다. (16~48px)</div>
+                  </div>
+                  <div class="range-control">
+                    <input type="range" id="thresholdRange" min="16" max="48" step="2" value="24" aria-label="인식 임계값" />
+                    <span class="range-value tabular" id="thresholdValue">24px</span>
+                  </div>
+                </div>
+
+                <!-- Idle Cancel Timeout -->
+                <div class="setting-row">
+                  <div class="setting-row-copy">
+                    <div class="setting-row-title">정지 시 자동 취소</div>
+                    <div class="setting-row-desc">드래그 중 마우스를 멈춘 상태가 유지되면 제스처를 취소합니다.</div>
+                  </div>
+                  <div class="segment-group" id="timeoutSegmentGroup" role="group" aria-label="정지 시 자동 취소 시간"></div>
+                </div>
+
+                <div id="displayFeedbackBox" role="status" aria-live="polite"></div>
+              </div>
+            </section>
+
+            <!-- Local JSON Backup & Restore -->
+            <section class="surface-panel" aria-labelledby="backupHeading">
+              <div class="panel-header">
+                <div>
+                  <h2 id="backupHeading">설정 백업 및 복원</h2>
+                  <p>매핑·인식·표시 설정과 예외 사이트를 JSON 파일로 저장하거나 다시 불러옵니다.</p>
+                </div>
+              </div>
+              <div class="flat-section-body">
+                <div class="backup-actions">
+                  <button type="button" class="btn" id="exportJsonBtn">JSON 내보내기</button>
+                  <button type="button" class="btn" id="importJsonBtn">JSON 가져오기</button>
+                </div>
+                <div id="backupFeedbackBox" role="status" aria-live="polite"></div>
+              </div>
+            </section>
+          </div>
+
+          <!-- Site Host Exceptions -->
+          <section class="surface-panel" aria-labelledby="hostHeading">
+            <div class="panel-header">
+              <div>
+                <h2 id="hostHeading">사이트 예외 관리</h2>
+                <p>지정한 호스트명에서만 제스처를 끕니다. 하위 도메인은 별도 적용됩니다.</p>
+              </div>
+              <span class="section-meta-count tabular" id="hostCountMeta">0개 등록</span>
+            </div>
+
+            <div class="host-section-body">
+              <form class="host-form" id="hostForm" novalidate>
+                <label for="hostInput" class="sr-only">예외로 추가할 호스트명</label>
+                <input
+                  type="text"
+                  id="hostInput"
+                  class="text-input"
+                  placeholder="호스트명 입력 (예: news.example.com)"
+                  autocomplete="off"
+                  aria-invalid="false"
+                />
+                <button type="submit" class="btn btn-primary" id="addHostBtn">예외 추가</button>
+              </form>
+
+              <div id="hostFeedbackBox" role="status" aria-live="polite"></div>
+              <div id="hostListContainer"></div>
+            </div>
+          </section>
+        </div>
+
+        <!-- 3rd Tier: Conditional Scope & Privacy Disclosure -->
+        <details class="details-disclosure">
+          <summary>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
+            <span>작동 범위 및 개인정보 안내</span>
+          </summary>
+          <div class="details-grid">
+            <div>
+              <strong>지원되는 페이지</strong>
+              일반 웹사이트(HTTP/HTTPS)에서 바로 작동합니다. Chrome 내부 페이지, 기본 새 탭, Chrome 웹 스토어 및 페이지 안의 외부 삽입 프레임에서는 작동하지 않습니다.
+            </div>
+            <div>
+              <strong>로컬 보관 및 개인정보 보호</strong>
+              제스처 매핑, 인식·화면 표시 설정, 예외 호스트 목록만 현재 브라우저 프로필과 사용자가 내보낸 로컬 JSON 파일에 보관됩니다. 마우스 좌표, 방문 기록, 페이지 내용은 저장하거나 외부로 전송하지 않습니다.
+            </div>
+          </div>
+        </details>
+      </main>
+    </div>
+  </div>
+
+  <!-- Hidden File Input for JSON Import -->
+  <input type="file" id="jsonFileInput" accept=".json,application/json" class="sr-only" aria-label="설정 JSON 파일 선택" />
+
+  <!-- Undo Toast -->
+  <div class="toast-bar" id="toastBar" role="status" aria-live="polite">
+    <span id="toastText"></span>
+    <button type="button" class="toast-undo-btn" id="toastUndoBtn" hidden>실행 취소</button>
+  </div>
+
+  <!-- Restore Defaults Confirmation Modal -->
+  <div class="modal-backdrop" id="restoreModal" role="dialog" aria-modal="true" aria-labelledby="restoreModalTitle">
+    <div class="modal-dialog">
+      <h3 id="restoreModalTitle">제스처 매핑을 기본값으로 되돌릴까요?</h3>
+      <p>기본 9개 동작은 처음 설치된 방향으로 복원되고, 확장 4개 동작은 미지정으로 초기화됩니다. 인식·화면 표시 설정과 사이트 예외 목록은 그대로 유지됩니다.</p>
+      <div class="modal-actions">
+        <button type="button" class="btn" id="restoreCancelBtn">취소</button>
+        <button type="button" class="btn btn-danger" id="restoreConfirmBtn">기본값 복원</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="../shared/gesture.js"></script>
+  <script src="../shared/settings.js"></script>
+  <script src="options.js"></script>
+</body>
+</html>
