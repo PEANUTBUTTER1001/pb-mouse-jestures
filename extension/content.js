@@ -21,6 +21,7 @@
     const clearTimer = deps.clearTimer || clearTimeout;
     const onRender = deps.onRender || (() => {});
     const onClearOverlay = deps.onClearOverlay || (() => {});
+    const onPointerShield = deps.onPointerShield || (() => {});
     const onScrollDocument = deps.onScrollDocument || (() => {});
     const onSendTabAction = deps.onSendTabAction || (() => {});
 
@@ -31,6 +32,19 @@
     let idleTimeoutId = null;
     let suppressNextContextMenu = false;
     let suppressResetTimerId = null;
+    let shieldActive = false;
+
+    function setPointerShield(next) {
+      if (shieldActive === next) return;
+      shieldActive = next;
+      onPointerShield(next);
+    }
+
+    // 해제 직후의 contextmenu까지 막이 받아야 하므로 메뉴 억제가 끝나는 시점에 걷는다.
+    function releasePointerShield() {
+      if (activeTracker && activeTracker.activated) return;
+      setPointerShield(false);
+    }
 
     function clearIdleTimer() {
       if (idleTimeoutId !== null) {
@@ -52,6 +66,7 @@
       suppressResetTimerId = setTimer(() => {
         suppressNextContextMenu = false;
         suppressResetTimerId = null;
+        releasePointerShield();
       }, CONTEXT_SUPPRESS_TTL_MS);
     }
 
@@ -59,6 +74,7 @@
       if (!suppressNextContextMenu) return false;
       suppressNextContextMenu = false;
       clearSuppressTimer();
+      releasePointerShield();
       return true;
     }
 
@@ -134,10 +150,14 @@
         activeTracker = null;
         clearIdleTimer();
         onClearOverlay();
+        releasePointerShield();
         return null;
       }
       const wasAlreadyCancelled = activeTracker.cancelled;
       gestureMod.feedGesturePoint(activeTracker, x, y);
+      if (activeTracker.activated) {
+        setPointerShield(true);
+      }
       if (activeTracker.cancelled) {
         clearIdleTimer();
         if (
@@ -400,6 +420,27 @@
     });
   }
 
+  /**
+   * 유효 드래그 동안 iframe이 이동·해제 이벤트를 가져가지 않도록 문서 위를 덮는 투명 막
+   * (표시 설정을 모두 꺼도 필요하고 Esc 취소 뒤 버튼 해제까지 유지되므로 오버레이와 수명 분리)
+   */
+  function createPointerShield(doc) {
+    let shieldEl = null;
+    return function setShield(active) {
+      if (!active) {
+        if (shieldEl) shieldEl.remove();
+        shieldEl = null;
+        return;
+      }
+      const mountTarget = doc.documentElement || doc.body;
+      if (shieldEl || !mountTarget) return;
+      shieldEl = doc.createElement('div');
+      shieldEl.setAttribute('data-mg-shield', 'true');
+      shieldEl.style.cssText = 'all:initial!important;display:block!important;position:fixed!important;inset:0!important;pointer-events:auto!important;z-index:2147483646!important;';
+      mountTarget.appendChild(shieldEl);
+    };
+  }
+
   function scrollTopLevelDocument(doc, win, actionId) {
     const scroller = doc.scrollingElement || doc.documentElement;
     if (!scroller) return;
@@ -432,6 +473,7 @@
       onClearOverlay() {
         overlay.clear();
       },
+      onPointerShield: createPointerShield(document),
       onScrollDocument(actionId) {
         scrollTopLevelDocument(document, window, actionId);
       },

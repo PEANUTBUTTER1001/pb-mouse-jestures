@@ -76,7 +76,8 @@ Windows 데스크톱 Chrome과 마우스, 개발자 모드 확장 로드 권한,
 
 - 2026-11-23 · `node --test tests/gesture.test.mjs` (Node.js v24.18.0) **18/18 PASS** (`TEST-001` 완료, 설정·IPv4/Punycode 호스트·컨트롤러·서비스 워커·옵션 순수 로직 단위 검증 포함).
 - 2026-11-23 · 정적·교차 감사 통과 (`manifest.json` MV3·`storage` 단일 권한·`all_frames: false`·공식 PNG 아이콘 4종 해상도 검증, JS 5개 파일 `node --check` 정상, `AGENTS.md` audit `PASS (FAIL 0 · WARN 0)`, `.gitignore` `outputs/` 제외, 외부 통신 0건).
-- Windows Chrome 실기기 수동 검증(`TEST-002~016`)은 미실행(`NOT RUN`). 실행 후 [TEST_PLAN](TEST_PLAN.md)에 결과와 Chrome 버전 기록.
+- 2026-12-15 · 간헐적 미인식 수정(직각 전환 보정, iframe 투명 막): `node --test tests/gesture.test.mjs` **23/23 PASS**, headless Chrome 159.0.8154.58 모의 마우스 입력으로 `TEST-017~018` PASS. 실제 마우스 검증은 미실행.
+- Windows Chrome 실기기 수동 검증(`TEST-002~018`)은 미실행(`NOT RUN`). 실행 후 [TEST_PLAN](TEST_PLAN.md)에 결과와 Chrome 버전 기록.
 
 ## 차단 요소와 미해결 질문
 
@@ -91,8 +92,8 @@ Windows 데스크톱 Chrome과 마우스, 개발자 모드 확장 로드 권한,
 
 ## 현재 상태
 
-TASK-001~004 구현 및 자동 단위 검증(`TEST-001` PASS, Node.js v24.18.0) 완료. TASK-005(Windows Chrome 실기기 수동 검증 `TEST-002~016`)와 `REL-001`은 NOT RUN.
+TASK-001~004 구현 및 자동 단위 검증(`TEST-001` PASS, Node.js v24.18.0) 완료. TASK-005(Windows Chrome 실기기 수동 검증 `TEST-002~018`)와 `REL-001`은 NOT RUN.
 
 ## 인수인계
 
-TASK-001~004 구현 및 자동 단위 테스트 통과 완료. 다음 단계는 TASK-005(Windows Chrome 실기기 통합 검증 `TEST-002~016`) 수행 후 `TEST_PLAN.md`·`RELEASE_RUNBOOK.md`에 실제 Chrome 버전과 PASS 증거 기록.
+TASK-001~004 구현 및 자동 단위 테스트 통과 완료. 다음 단계는 TASK-005(Windows Chrome 실기기 통합 검증 `TEST-002~018`) 수행 후 `TEST_PLAN.md`·`RELEASE_RUNBOOK.md`에 실제 Chrome 버전과 PASS 증거 기록.
