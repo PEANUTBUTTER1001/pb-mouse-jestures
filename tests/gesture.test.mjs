@@ -57,18 +57,54 @@ test('지배축 동률(|dx| === |dy|)은 대기 후 우세축 발생 시 채택'
 
 test('같은 방향 반복은 접고, 5번째 유효 방향 입력 시 취소', () => {
   const tracker = gesture.createGestureTracker(0, 0);
-  gesture.feedGesturePoint(tracker, 30, 0);  // R
-  gesture.feedGesturePoint(tracker, 60, 0);  // R folded
-  gesture.feedGesturePoint(tracker, 60, 30); // D
-  gesture.feedGesturePoint(tracker, 30, 30); // L
-  gesture.feedGesturePoint(tracker, 30, 0);  // U (4번째)
+  gesture.feedGesturePoint(tracker, 40, 0);  // R
+  gesture.feedGesturePoint(tracker, 80, 0);  // R folded
+  gesture.feedGesturePoint(tracker, 80, 40); // D
+  gesture.feedGesturePoint(tracker, 40, 40); // L
+  gesture.feedGesturePoint(tracker, 40, 0);  // U (4번째)
   assert.equal(tracker.cancelled, false);
   assert.equal(gesture.getDirectionSequence(tracker), 'RDLU');
   assert.equal(gesture.formatArrows('RDLU'), '→↓←↑');
 
-  gesture.feedGesturePoint(tracker, 60, 0);  // 5번째 -> 취소
+  gesture.feedGesturePoint(tracker, 80, 0);  // 5번째 -> 취소
   assert.equal(tracker.cancelled, true);
   assert.equal(tracker.cancelReason, 'max_directions_exceeded');
+});
+
+function recognize(points, options) {
+  const tracker = gesture.createGestureTracker(points[0][0], points[0][1], options);
+  for (const [x, y] of points.slice(1)) gesture.feedGesturePoint(tracker, x, y);
+  return gesture.getDirectionSequence(tracker);
+}
+
+test('직각 전환은 임계값 1.5배(기본 36px)부터 채택하고 짧은 끝 꺾임은 무시', () => {
+  assert.equal(recognize([[200, 100], [100, 100], [100, 135]]), 'L');
+  assert.equal(recognize([[200, 100], [100, 100], [100, 136]]), 'LD');
+  // 커스텀 임계값에도 같은 배율 적용(16px -> 24px)
+  assert.equal(recognize([[200, 100], [100, 100], [100, 123]], { thresholdPx: 16 }), 'L');
+  assert.equal(recognize([[200, 100], [100, 100], [100, 124]], { thresholdPx: 16 }), 'LD');
+});
+
+test('직각 전환은 지배축이 보조축의 1.3배 이상일 때만 채택', () => {
+  assert.equal(recognize([[200, 100], [100, 100], [60, 151]]), 'L');  // 51 < 40 * 1.3
+  assert.equal(recognize([[200, 100], [100, 100], [60, 152]]), 'LD'); // 52 = 40 * 1.3
+});
+
+test('시작 직후 짧은 흔들림은 실제 방향으로 교체하고 꺾임 노드도 함께 교체', () => {
+  const tracker = gesture.createGestureTracker(200, 100);
+  gesture.feedGesturePoint(tracker, 200, 128); // D 28px < 36px
+  assert.equal(gesture.getDirectionSequence(tracker), 'D');
+  gesture.feedGesturePoint(tracker, 160, 128); // L
+  assert.equal(gesture.getDirectionSequence(tracker), 'L');
+  assert.deepEqual(tracker.turnNodes, [{ x: 200, y: 100 }, { x: 160, y: 128, dir: 'L' }]);
+
+  // 첫 변이 36px 이상이면 기준점 갱신 위치와 무관하게 2방향 유지
+  assert.equal(recognize([[200, 100], [200, 125], [200, 136], [150, 136]]), 'DL');
+});
+
+test('반대 방향 전환(↓↑)은 기존 임계값 유지', () => {
+  assert.equal(recognize([[100, 100], [100, 124], [100, 101]]), 'D');
+  assert.equal(recognize([[100, 100], [100, 124], [100, 100]]), 'DU');
 });
 
 /* ============================================================================
@@ -397,18 +433,80 @@ test('콘텐츠 컨트롤러: Esc 400ms 초과 해제 억제, buttons=0 고착 �
 
   // 4) 5번째 방향 초과 시 취소 렌더 1회만 호출 후 추가 이동은 중복 렌더 금지
   ctrl.handleMouseDown(2, 0, 0);
-  ctrl.handleMouseMove(30, 0, 2);  // R
-  ctrl.handleMouseMove(30, 30, 2); // D
-  ctrl.handleMouseMove(0, 30, 2);  // L
+  ctrl.handleMouseMove(40, 0, 2);  // R
+  ctrl.handleMouseMove(40, 40, 2); // D
+  ctrl.handleMouseMove(0, 40, 2);  // L
   ctrl.handleMouseMove(0, 0, 2);   // U
   const rendersBefore5th = renderCount;
-  ctrl.handleMouseMove(30, 0, 2);  // 5번째 -> 취소 HUD 1회 렌더
+  ctrl.handleMouseMove(40, 0, 2);  // 5번째 -> 취소 HUD 1회 렌더
   assert.equal(renderCount, rendersBefore5th + 1);
-  ctrl.handleMouseMove(45, 0, 2);  // 이미 취소됨 -> 추가 렌더 0회
+  ctrl.handleMouseMove(55, 0, 2);  // 이미 취소됨 -> 추가 렌더 0회
   assert.equal(renderCount, rendersBefore5th + 1);
   const fifthUp = ctrl.handleMouseUp(2);
   assert.equal(fifthUp.outcome, 'cancelled');
   assert.equal(fifthUp.reason, 'max_directions_exceeded');
+});
+
+test('콘텐츠 컨트롤러: 투명 막은 유효 드래그에서만 켜고 메뉴 억제 종료·고착 해제 시 제거', () => {
+  const timers = createFakeTimers();
+  const shield = [];
+  const ctrl = content.createGestureController({
+    host: 'example.com',
+    setTimer: timers.setTimer,
+    clearTimer: timers.clearTimer,
+    onPointerShield: (active) => shield.push(active)
+  });
+  const cfg = settings.createDefaultSettings();
+  cfg.display.showTrail = false;
+  cfg.display.showHud = false;
+  ctrl.applySettings(cfg);
+
+  // 임계값 미만: 막 없음
+  ctrl.handleMouseDown(2, 100, 100);
+  ctrl.handleMouseMove(110, 100, 2);
+  ctrl.handleMouseUp(2);
+  assert.deepEqual(shield, []);
+
+  // 표시가 꺼져도 유효 드래그면 1회 켜고, mouseup이 아닌 contextmenu 억제 뒤 제거
+  ctrl.handleMouseDown(2, 100, 100);
+  ctrl.handleMouseMove(60, 100, 2);
+  ctrl.handleMouseMove(30, 100, 2);
+  ctrl.handleMouseUp(2);
+  assert.deepEqual(shield, [true]);
+  assert.equal(ctrl.consumeContextMenuSuppression(), true);
+  assert.deepEqual(shield, [true, false]);
+
+  // Esc 취소 뒤에도 버튼 해제까지 유지, contextmenu가 없으면 타이머로 제거
+  shield.length = 0;
+  ctrl.handleMouseDown(2, 100, 100);
+  ctrl.handleMouseMove(60, 100, 2);
+  ctrl.cancelByEscape();
+  assert.deepEqual(shield, [true]);
+  ctrl.handleMouseUp(2);
+  timers.flushAll();
+  assert.deepEqual(shield, [true, false]);
+
+  // 이전 억제 타이머가 새 유효 드래그의 막을 걷지 않음
+  shield.length = 0;
+  ctrl.handleMouseDown(2, 100, 100);
+  ctrl.handleMouseMove(60, 100, 2);
+  ctrl.handleMouseUp(2);
+  ctrl.handleMouseDown(2, 100, 100);
+  ctrl.handleMouseMove(60, 100, 2);
+  timers.flushAll();
+  assert.deepEqual(shield, [true]);
+
+  // 뷰포트 밖 해제(buttons=0) 감지 시 즉시 제거
+  ctrl.handleMouseMove(65, 100, 0);
+  assert.deepEqual(shield, [true, false]);
+
+  // 포커스 상실 취소는 억제 종료와 함께 제거
+  shield.length = 0;
+  ctrl.handleMouseDown(2, 100, 100);
+  ctrl.handleMouseMove(60, 100, 2);
+  ctrl.cancelSession();
+  timers.flushAll();
+  assert.deepEqual(shield, [true, false]);
 });
 
 /* ============================================================================

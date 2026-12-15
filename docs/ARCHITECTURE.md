@@ -19,7 +19,7 @@
 
 ## 현재 구조
 
-`pb-mouse-gestures` 루트 아래 `extension/`(MV3 확장 v1.0.0)과 `tests/gesture.test.mjs`(Node.js 자동 단위 테스트 18건)가 구현 완료된 상태. 빌드 단계와 외부 패키지 의존성 없음. 공용 모듈(`extension/shared/gesture.js`, `settings.js`)은 `web_accessible_resources` 노출 없이 `globalThis.PBMouseGesturesShared` + CommonJS(`module.exports`) 겸용 단일 소스로 콘텐츠 스크립트·서비스 워커·옵션·Node.js 테스트에서 재사용하며, `extension/options/options.js`의 순수 판정 헬퍼(`evaluateDraftForBindings`, `evaluateUndoRestore`, `parseImportedSettingsText`)도 `module.exports`로 단위 테스트에 직접 노출(Node 환경에서 DOM 부트스트랩 스킵).
+`pb-mouse-gestures` 루트 아래 `extension/`(MV3 확장 v1.0.0)과 `tests/gesture.test.mjs`(Node.js 자동 단위 테스트 23건)가 구현 완료된 상태. 빌드 단계와 외부 패키지 의존성 없음. 공용 모듈(`extension/shared/gesture.js`, `settings.js`)은 `web_accessible_resources` 노출 없이 `globalThis.PBMouseGesturesShared` + CommonJS(`module.exports`) 겸용 단일 소스로 콘텐츠 스크립트·서비스 워커·옵션·Node.js 테스트에서 재사용하며, `extension/options/options.js`의 순수 판정 헬퍼(`evaluateDraftForBindings`, `evaluateUndoRestore`, `parseImportedSettingsText`)도 `module.exports`로 단위 테스트에 직접 노출(Node 환경에서 DOM 부트스트랩 스킵).
 
 ## 변경 후 구조
 
@@ -50,16 +50,16 @@ extension/                       # Chrome에 로드할 확장 프로그램 폴�
 │  ├─ icon48.png                  # chrome://extensions 목록 아이콘 (48x48)
 │  ├─ icon128.png                 # 확장 카드·스토어 규격 아이콘 (128x128)
 │  └─ icon.svg                    # 옵션 페이지 파비콘·헤더 로고용 벡터 아이콘
-├─ content.js                     # 우클릭 수명주기, Esc·정지 타임아웃·이탈 고착 방지, Shadow DOM 궤적/HUD, 최상위 스크롤
+├─ content.js                     # 우클릭 수명주기, Esc·정지 타임아웃·이탈 고착 방지, Shadow DOM 궤적/HUD, iframe 투명 막, 최상위 스크롤
 ├─ service-worker.js              # 발신 탭 검증, 허용 11개 탭 명령, 툴바 아이콘 클릭 시 옵션 열기
 ├─ shared/                        # 콘텐츠 스크립트·서비스 워커·옵션·테스트 공용 계약 (PBMouseGesturesShared)
-│  ├─ gesture.js                  # 4방향 인식, 커스텀 임계값(16~48px), 꺾임 노드 기록
+│  ├─ gesture.js                  # 4방향 인식, 커스텀 임계값(16~48px), 직각 전환 보정, 꺾임 노드 기록
 │  └─ settings.js                 # 13개 동작, 1:N 매핑, display·recognition·호스트(도메인/IPv4/Punycode)·JSON 검증
 └─ options/                       # 제스처 1:N 등록, 인식·표시 미리보기, JSON 백업, 호스트 예외 관리
    ├─ options.html                # 확장 프로그램 옵션 진입점
    ├─ options.js                  # 순수 판정 헬퍼(module.exports)·그리기·저장·Undo·미리보기·JSON 백업/복원·예외 편집
    └─ options.css                 # 라이트/다크 시맨틱 토큰 기반 옵션 스타일
-tests/gesture.test.mjs            # 방향 판정·설정 검증·컨트롤러·서비스 워커·옵션 순수 로직 자동 단위 테스트(18건)
+tests/gesture.test.mjs            # 방향 판정·설정 검증·컨트롤러·서비스 워커·옵션 순수 로직 자동 단위 테스트(23건)
 .gitignore                        # 비런타임 UI 시안(outputs/) 및 OS 메타데이터 제외
 ```
 
@@ -84,7 +84,7 @@ tests/gesture.test.mjs            # 방향 판정·설정 검증·컨트롤러·
 - **동작 제스처 추가·삭제 및 인식·표시 설정 변경** · 옵션에서 동작을 선택하고 그리기 영역에 입력해 방향열을 확인한다. 추가하면 기존 매핑을 유지한 채 배열에 새 방향열을 저장하고 개별 삭제(실행 취소 지원)도 가능하다. 같은 동작 내 중복·타 동작 중복·무효 입력은 저장하지 않는다. 인식·표시 설정(`showTrail`, `showHud`, `trailColor`, `trailWidth`, `thresholdPx`, `cancelTimeoutMs`)은 실시간 미리보기 후 단일 쓰기로 저장해 열린 문서에 즉시 반영한다. 저장 실패 시 초안을 유지하고 재시도할 수 있게 한다.
 - **사이트 예외 및 JSON 백업/복원** · 옵션에서 정확한 호스트명을 추가·삭제하거나 현재 설정 전체를 `pb-mouse-gestures-settings.json` 파일로 내보낸다. JSON 가져오기 시 `validateSettings`를 통과한 유효 설정만 단일 쓰기로 적용하고, 형식 오류·중복 제스처·범위 밖 설정·무효 호스트가 포함되면 기존 설정을 보존한 채 거부한다.
 
-오른쪽 버튼 해제 이벤트에서 등록된 유효 드래그를 한 번 확정. 해당 드래그에 이어지는 문맥 메뉴만 억제(400ms 안전 해제 TTL). `Esc` 또는 정지 타임아웃(`idle_timeout`) 취소 시 오버레이를 즉시 제거하고 이후 포인터 이동에서 재렌더하지 않으며, `Esc` 취소 후 400ms 초과 해제에도 `mouseup` 시점에 메뉴를 1회 억제. 뷰포트 외부에서 `mouseup`이 누락된 상태(`(e.buttons & 2) === 0`)는 다음 `mousemove`에서 감지해 고착 세션을 자동 정리. 궤적 레이어는 웹페이지 클릭·포인터 입력을 가로채지 않도록 처리.
+오른쪽 버튼 해제 이벤트에서 등록된 유효 드래그를 한 번 확정. 해당 드래그에 이어지는 문맥 메뉴만 억제(400ms 안전 해제 TTL). `Esc` 또는 정지 타임아웃(`idle_timeout`) 취소 시 오버레이를 즉시 제거하고 이후 포인터 이동에서 재렌더하지 않으며, `Esc` 취소 후 400ms 초과 해제에도 `mouseup` 시점에 메뉴를 1회 억제. 뷰포트 외부에서 `mouseup`이 누락된 상태(`(e.buttons & 2) === 0`)는 다음 `mousemove`에서 감지해 고착 세션을 자동 정리. 궤적 레이어는 웹페이지 클릭·포인터 입력을 가로채지 않도록 처리. 별도의 투명 막(`data-mg-shield`)은 유효 드래그 동안에만 문서를 덮어 iframe이 `mousemove`·`mouseup`·`contextmenu`를 가져가지 않게 하며, 표시 설정과 무관하게 동작. `mouseup` 직후의 `contextmenu`까지 받아야 하므로 메뉴 억제 종료 시점(최대 400ms) 또는 고착 세션 감지 시 제거.
 
 ## API·이벤트 계약
 
@@ -129,7 +129,7 @@ tests/gesture.test.mjs            # 방향 판정·설정 검증·컨트롤러·
 
 ## 호환성
 
-Windows 안정판 Chrome을 초기 지원 검증 기준으로 사용. Chrome 내부 페이지와 웹 스토어, 기본 새 탭은 플랫폼 접근 제한 대상. iframe 내부와 중첩 스크롤은 이번 구현 범위 밖. [Chrome 매치 패턴](https://developer.chrome.com/docs/extensions/develop/concepts/match-patterns) · [Chromium 페이지 접근 제한](https://chromium.googlesource.com/chromium/src.git/%2B/2381389ea50c9569aa6aad3fbe0717f3ff61b8cc/extensions/common/manifest_constants.cc)
+Windows 안정판 Chrome을 초기 지원 검증 기준으로 사용. Chrome 내부 페이지와 웹 스토어, 기본 새 탭은 플랫폼 접근 제한 대상. iframe 내부에서 시작하는 제스처와 중첩 스크롤은 이번 구현 범위 밖. [Chrome 매치 패턴](https://developer.chrome.com/docs/extensions/develop/concepts/match-patterns) · [Chromium 페이지 접근 제한](https://chromium.googlesource.com/chromium/src.git/%2B/2381389ea50c9569aa6aad3fbe0717f3ff61b8cc/extensions/common/manifest_constants.cc)
 
 ## 성능·확장성
 
@@ -138,6 +138,7 @@ Windows 안정판 Chrome을 초기 지원 검증 기준으로 사용. Chrome 내
 ## 기술적 위험
 
 - Chrome 이벤트 순서와 사이트 자체 메뉴가 서로 간섭할 수 있으므로 Windows 실기기의 일반 우클릭, 링크, 자체 메뉴 페이지에서 검증.
+- 유효 드래그 동안 투명 막이 이벤트 대상이 되므로, 우클릭 드래그를 특정 요소에서 직접 처리하는 웹앱은 이동·해제 이벤트를 받지 못할 수 있음. 해당 사이트는 호스트 예외로 처리.
 - 최상위 문서에 스크롤 영역이 없는 웹앱은 상하 제스처로 중첩 패널을 움직일 수 없음.
 - 기본 새 탭을 연 다음에는 콘텐츠가 실제 지원 웹페이지로 이동한 뒤 제스처를 다시 사용할 수 있음.
 
@@ -146,7 +147,7 @@ Windows 안정판 Chrome을 초기 지원 검증 기준으로 사용. Chrome 내
 | ID | 결정 | 근거 |
 | --- | --- | --- |
 | ADR-001 | 빌드 없는 MV3 확장 및 `storage` 단일 권한 유지 | 빈 저장소의 개인용 확장 프로그램이며 추가 권한(`sessions` 등) 없이 13개 동작과 로컬 JSON 백업을 충족한다. |
-| ADR-002 | 방향 인식 | 마지막 기준점에서 지배축 이동량이 설정된 임계값(`16~48px`, 기본 `24 CSS px`) 이상일 때 방향을 채택한다. 동률은 추가 이동을 기다린다. 채택 시 기준점을 갱신하고 같은 방향은 접는다. 다섯 번째 유효 방향 또는 정지 타임아웃 만료 시 입력을 취소한다. 8방향 대각선 대신 4방향을 유지해 오인식을 방지한다. |
+| ADR-002 | 방향 인식 | 마지막 기준점에서 지배축 이동량이 설정된 임계값(`16~48px`, 기본 `24 CSS px`) 이상일 때 방향을 채택한다. 동률은 추가 이동을 기다린다. 직각 전환은 이동량이 임계값의 1.5배 이상이고 지배축이 보조축의 1.3배 이상일 때만 채택하며, 미달 시 기준점을 유지하고 추가 이동을 기다린다. 첫 변이 1.5배 미만이면 첫 방향을 새 방향으로 교체한다. 반대 방향 전환은 임계값을 그대로 쓴다. 채택 시 기준점을 갱신하고 같은 방향은 접는다. 다섯 번째 유효 방향 또는 정지 타임아웃 만료 시 입력을 취소한다. 8방향 대각선 대신 4방향을 유지해 오인식을 방지한다. |
 | ADR-003 | 탭·스크롤 대상 | 탭 명령(11개)은 입력을 시작한 발신 탭과 그 창에 한정한다. 이전·다음 인덱스가 없으면 그대로 유지한다. 스크롤은 최상위 문서만 대상으로 한다. 동시에 열린 다른 창이나 중첩 패널로 동작이 번지는 문제를 방지한다. |
 | ADR-004 | 설정 반영·1:N 매핑·JSON 백업 | 유효한 설정 전체(`bindings`, `display`, `recognition`, `excludedHosts`)를 단일 쓰기로 저장하고 성공 뒤 반영한다. 한 동작에 복수 제스처(1:N)를 허용하되 타 동작 간 충돌은 금지한다. 기본값 복원은 매핑만 교체하고 표시 설정·인식 설정·사이트 예외를 유지한다. 로컬 JSON 내보내기/가져오기로 재설치 시 수동 복구 부담을 제거한다. |
 
